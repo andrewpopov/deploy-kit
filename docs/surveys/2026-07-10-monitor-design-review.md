@@ -1,3 +1,7 @@
+---
+summary: "Review of the monitor design before implementation: v1 blockers, alert-storm risks, per-check gaps, command security, scope, and a recommended v1 contract"
+kind: survey
+---
 Verdict: the design has a good core shape, but it is not implementation-ready. The largest gaps are durable check identity, cross-run debouncing, concurrent cron safety, and reliable alert delivery. As written, it can lose alerts permanently, generate duplicate fleet-wide alerts, and misrepresent transient check failures as recoveries.
 
 ## V1 blockers

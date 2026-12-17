@@ -3,7 +3,7 @@
 // `deploy-kit host-run <runDir>` (PKG-187): the HOST side of `deploy --on-host`.
 // It runs inside a transient systemd user unit, validates everything the
 // operator staged in <runDir>, then runs deployRelease() in local mode. The step
-// order is fixed by docs/on-host-spec.md and every refusal happens before the
+// order is fixed by docs/design/on-host-spec.md and every refusal happens before the
 // deploy lock is taken.
 
 const fs = require('fs');

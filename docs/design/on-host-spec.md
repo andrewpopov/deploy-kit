@@ -1,3 +1,8 @@
+---
+summary: "The vetted spec for deploy --on-host: invocation, run layout, operator flow, attach, outcome classes, host-run, record.sh and the proof list"
+kind: design
+owner: architect
+---
 # `deploy --on-host` (PKG-187): specification
 
 This is the vetted spec: Codex vet 3 said BUILD: yes with fixes, and all fixes are folded in here. Goal: **a release-layout deploy survives the death of its operator session.** Principle: on-host runs the same pipeline with the same semantics as ssh mode, only relocated; it must be no worse than ssh mode on any axis. Pre-existing weaknesses are out of scope: PKG-191 covers step-timeout descendants, PKG-192 covers age-only lock takeover.

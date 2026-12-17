@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# PKG-187 live proof: runs the "Proof" list (docs/on-host-spec.md, items a-l) against the
+# PKG-187 live proof: runs the "Proof" list (docs/design/on-host-spec.md, items a-l) against the
 # disposable Docker host (harness.sh) and prints `PASS <id>: <evidence>` or `FAIL <id>: <why>`
 # per scenario. Exits non-zero if any scenario FAILs. Every scenario starts from a fresh container
 # (harness.sh up) with v1 deployed over ssh; the on-host run then deploys v2.

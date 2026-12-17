@@ -4,7 +4,7 @@
 // host, stage a self-contained bundle in a run dir, record a local receipt, submit
 // `host-run` as a transient systemd user unit, then attach. The pipeline itself runs
 // on the host (host-run.js); this process may die at any point after submission and
-// the deploy carries on. See docs/on-host-spec.md.
+// the deploy carries on. See docs/design/on-host-spec.md.
 //
 // Every ssh call goes through runOnTarget, so config `ssh` options apply exactly as
 // they do for an ssh-mode deploy.
