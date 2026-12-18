@@ -193,7 +193,7 @@ const DEFAULT_CONFIG = {
   // The framework-specific seams. Each is a shell command run on the target.
   hooks: {
     // Prefer the offline cache first so a GitHub outage can't break a deploy that
-    // changes no dependencies (STANDARDS.md "The Pi deploy failure mode").
+    // changes no dependencies.
     install: 'npm ci --prefer-offline || npm ci || npm install',
     // Codegen that writes into node_modules (e.g. `prisma generate`), run
     // unconditionally right after install, before build. Deliberately a

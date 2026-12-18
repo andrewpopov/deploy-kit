@@ -1,7 +1,7 @@
 'use strict';
 
 // Flat config (ESLint 9.x). The package ships three distinct module shapes —
-// see STANDARDS.md / this ticket (PKG-82) for why each gets its own block:
+// see agent_brain/knowledge/shared-package-standards.md / this ticket (PKG-82) for why each gets its own block:
 //   - src/*.js            CommonJS, Node >= 20, 'use strict' at file tops.
 //   - src/__tests__/*.ts  TypeScript, run through vitest (no globals: true —
 //                         every test file imports describe/it/expect itself).
