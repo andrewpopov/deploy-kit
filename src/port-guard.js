@@ -100,7 +100,7 @@ function getDescendantPids(rootPids, execFileSync) {
 //   no listeners                -> ok:true  (port free)
 //   all listeners are ours      -> ok:true
 //   any listener is foreign     -> ok:false, names the squatting PID(s)
-//   neither lsof nor ss present -> ok:false, FAIL-CLOSED (loud; see README) —
+//   neither lsof nor ss present -> ok:false, FAIL-CLOSED (loud; see docs/design/features/port-guard.md) —
 //     an unverifiable guard is not a passed guard, and a squatting process on an
 //     unguarded host is exactly the failure mode this check exists to catch.
 function checkPortGuard(port, processName, { runtime, log } = {}) {

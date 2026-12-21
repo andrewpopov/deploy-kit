@@ -227,7 +227,7 @@ function assertOomParity(meta, readOomScoreAdj) {
       'ONHOST_OOM_SCORE',
       `unit oom_score_adj ${current} is higher than the ssh session's ${meta.capture.oomScoreAdj}, so the kernel would kill this deploy `
       + `before the processes it manages. Set OOMScoreAdjust=${meta.capture.oomScoreAdj} in a user@.service drop-in and `
-      + `DefaultOOMScoreAdjust=${meta.capture.oomScoreAdj} in /etc/systemd/user.conf.d/ (see the README's on-host section).`,
+      + `DefaultOOMScoreAdjust=${meta.capture.oomScoreAdj} in /etc/systemd/user.conf.d/ (see docs/guides/on-host-host-setup.md).`,
     );
   }
 }

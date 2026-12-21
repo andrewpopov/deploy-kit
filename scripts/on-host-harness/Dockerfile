@@ -14,7 +14,7 @@ RUN useradd -m -d /srv/dkapp -s /bin/bash dkapp && usermod -p '*' dkapp \
     && mkdir -p /run/sshd
 COPY seed /opt/seed
 RUN chmod +x /opt/seed/bootstrap.sh && su dkapp -c /opt/seed/bootstrap.sh
-# OOM-score parity (README "On-host deploys"): without these the user manager's units sit at 200
+# OOM-score parity (docs/guides/on-host-host-setup.md): without these the user manager's units sit at 200
 # while an ssh session sits at 0, and host-run refuses with ONHOST_OOM_SCORE.
 RUN mkdir -p /etc/systemd/system/user@.service.d /etc/systemd/user.conf.d \
     && printf '[Service]\nOOMScoreAdjust=0\n' > /etc/systemd/system/user@.service.d/oom-parity.conf \
