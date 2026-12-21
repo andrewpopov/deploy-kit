@@ -9,7 +9,7 @@
 - Agent test run, always on a lane: `lane run --repo deploy-kit --lane default -- npm test` (`vitest run --maxWorkers=2`). One file: `lane run --repo deploy-kit --lane default -- npx vitest run src/__tests__/<file>.test.ts`. The repo declares no `.lane-broker.json`, so every lane is `default`.
 - Before a push: `.githooks/pre-push` (enable with `npm run hooks`) runs `verify-pins` and `npm run verify`. `--no-verify` is for a docs-only or WIP push, never a red check.
 - Before a release: `npm audit --audit-level=high`.
-- Docs: `python3 <agent_brain>/scripts/doc-lint.py --root . --docs docs` must print 0 violations.
+- Docs: `python3 ~/proj/agent_brain/scripts/doc-lint.py --root . --docs docs` must print 0 violations.
 - Release: fragment with `npm run release:note`, `npm run release:cut`, merge, annotated tag `vX.Y.Z`. The registry publisher picks up the tag. Steps: [docs/guides/operations.md](../docs/guides/operations.md#release).
 
 ## Architecture rules

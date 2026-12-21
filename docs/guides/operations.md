@@ -96,7 +96,7 @@ Read this before you roll back. All of it is from `src/deploy.js` and `src/relea
 | Release | Flips `current` to `previous` (an already-built release), runs `preRestartChecks`, restarts from the stable ecosystem file, verifies activation. If a check or the verification fails it flips `current` back and verifies the original release. It does not move `previous`, so a second `rollback` stays on the same release. |
 | Release, controller-driven | `rollback --on-host --to <sha> --request <id> --epoch <n> --not-after <unix> --expect-reservation <json>` refuses unless `previous` is the `--to` release (`rollback-target-mismatch`) and refuses when the current release migrated or has no release record (`rollback-across-migration`). |
 
-**To go further back than `previous`:** under the release layout run `deploy-kit deploy --no-auto-cut --sha <older sha>`. The release layout accepts a sha that is behind `current`, though `deploy --help` says a sha behind HEAD is refused. That refusal holds for the legacy layout only (known gap, BRAIN-5137). Under the legacy layout use `rollback`; `deploy --sha` refuses to go backward. Restore data separately if a migration ran.
+**To go further back than `previous`:** under the release layout run `deploy-kit deploy --no-auto-cut --sha <older sha>`. The release layout accepts a sha that is behind `current`, though `deploy --help` says a sha behind HEAD is refused. That refusal holds for the legacy layout only (known gap, BRAIN-5137). Under the legacy layout `rollback` reaches only the one `prev-sha` that each deploy overwrites (`src/deploy.js`), and `deploy --sha` refuses to go backward. To go further back, commit a revert and deploy it as a new deploy. Restore data separately if a migration ran.
 
 **To pin a consumer back to an older deploy-kit version:** set the exact older version in the consumer (`npm install @andrewpopov/deploy-kit@<old> --save-exact`), run `npm ci`, and check `node_modules/@andrewpopov/deploy-kit/package.json`. Published versions stay in the registry. `latest` only moves forward, so an older line goes out under the `backport` tag. A deploy ships the `.deploy-kit.config.json` of the commit it deploys, so a downgrade commit must hold a config the older kit accepts: an older kit rejects a key it does not know ([config-from-commit.md](../design/features/config-from-commit.md)).
 
@@ -130,6 +130,7 @@ Read this before you roll back. All of it is from `src/deploy.js` and `src/relea
 
 - `deploy`/`rollback` over ssh fail on connect (`ssh.connectTimeout` 10 seconds). Apps that were stopped stay stopped only if the loss came mid-deploy; `dbBoundApps` are resumed on a failure the pipeline can still observe.
 - An `--on-host` deploy is safe from a lost operator session. Exit 75 means "do not redeploy": run `deploy-kit attach <run-id>` from the same directory. Exit 70 means the records contradict each other: inspect `$HOME/.deploy-kit/runs/<run-id>/` on the host.
+- The database is down mid-deploy: a failed `hooks.backup` aborts the deploy before any schema change ([deploy-safety.md](../design/features/deploy-safety.md)). A failed migrate restores the backup with `hooks.restore`, or stops with `MANUAL RECOVERY REQUIRED` and never resumes stale code on a migrated schema ([release-layout.md](../design/features/release-layout.md)); then follow "A deploy was interrupted" above.
 - `monitor` reports `unknown` (exit 2) when ssh fails. It holds the previous state and never counts `unknown` as a recovery.
 - The registry host (pitelite) down: new installs of an unpinned version fail; an already installed kit keeps working.
 
@@ -143,7 +144,7 @@ Read this before you roll back. All of it is from `src/deploy.js` and `src/relea
 
 ### A nightly or scheduled deploy during a hold
 
-`deploy-kit hold set` writes a hold that blocks controller requests. The code reads it only in the on-host acceptance gates (`src/on-host/accept.js`). A deploy that runs without `--on-host`, including the one `run-host-operations` starts, never reads it and proceeds during a hold (known gap, BRAIN-5136). Until that is fixed, stop the schedule instead of relying on the hold.
+`deploy-kit hold set` writes a hold that blocks controller requests. The code reads it only in the on-host acceptance gates (`src/on-host/accept.js`). A deploy that runs without `--on-host`, including the one `run-host-operations` starts, never reads it and proceeds during a hold (known gap, BRAIN-5136). This applies only to an app without `onHost.required`. For an `onHost.required` app those deploys are refused outright (`assertOwnedEntry` in `src/lock.js`; `run-host-operations` calls the same deploy), so the hold gap cannot be reached. Until that is fixed, stop the schedule instead of relying on the hold.
 
 More: [troubleshooting.md](troubleshooting.md).
 

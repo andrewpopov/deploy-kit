@@ -55,6 +55,7 @@ Drop a `.deploy-kit.config.json` in the repo root (or run `deploy-kit init`):
     "build": "npm run build"
   }
 }
+```
 
 ## Documentation
 
