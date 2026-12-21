@@ -7,7 +7,7 @@ const { normalizeRuntime, shQuote } = require('./exec');
 const { log: defaultLog } = require('./log');
 
 // Where the crash-recovery pointer lives, relative to the project root. The
-// consumer project is expected to gitignore this (documented in README), same
+// consumer project is expected to gitignore this (documented in docs/design/features/auto-cut.md), same
 // spirit as deploy.js's `.deploy-kit-state.json` on the target.
 const PENDING_RELEASE_PATH = path.join('.deploy-kit', 'pending-release.json');
 

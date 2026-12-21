@@ -1280,7 +1280,7 @@ function deployRelease(config, options = {}, ctx = {}) {
     // harmlessly. --prune keeps deleted branches from lingering.
     stepStart('fetch');
     runInDir(paths.root, `git --git-dir=${paths.repoGit} fetch --prune ${shQuote(config.remote)} '+refs/heads/*:refs/heads/*'`, config, c);
-    // Same branch-resolution rule as the legacy path (README.md: null branch ->
+    // Same branch-resolution rule as the legacy path (docs/reference/config.md: null branch ->
     // resolve origin/HEAD, fall back to master) — the release layout's repo lives
     // as a bare mirror at repoGit rather than a checked-out working tree, so pass
     // gitDir through rather than relying on cwd having a `.git`.
@@ -1555,7 +1555,7 @@ function deployRelease(config, options = {}, ctx = {}) {
     // without restoring the DB. Every other outcome is "unknown" and falls through
     // to the migrate block below unchanged. Writers are stopped and the backup is
     // taken, so the answer cannot move under us (given exclusive migration
-    // ownership -- see README "Skipping a no-op migration").
+    // ownership -- see docs/design/features/pending-migrations-skip.md).
     let migrateHookNeeded = runMigrationPath && Boolean(config.hooks.migrate);
     if (migrateHookNeeded && config.hooks.pendingMigrations && !probeFirst) {
       stepStart('pending-migrations');

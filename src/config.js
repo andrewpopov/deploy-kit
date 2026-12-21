@@ -218,11 +218,11 @@ const DEFAULT_CONFIG = {
     // Exactly 0 skips `migrate` entirely, so a later failure rolls code back
     // WITHOUT a DB restore. Anything else (non-zero exit, timeout, malformed
     // output) is "unknown" and runs `migrate` exactly as if this hook were
-    // absent. See README "Skipping a no-op migration". null = disabled.
+    // absent. See docs/design/features/pending-migrations-skip.md. null = disabled.
     pendingMigrations: null,
     // true = nothing else migrates this database between the probe and the flip (BRAIN-636 D7), so
     // `pendingMigrations` runs FIRST, read-only, with the writers up: an exact 0 skips the writer
-    // stop, the backup and migrate, and recovery is code-only. See README "Skipping a no-op migration".
+    // stop, the backup and migrate, and recovery is code-only. See docs/design/features/pending-migrations-skip.md.
     migrationsExclusive: false,
     build: null, // e.g. 'npm run build'. null = skip.
     // Override the app (re)start command. null → the ecosystemFile-aware
@@ -378,7 +378,7 @@ function validateBlock(obj, types, source, label) {
   return problems;
 }
 
-// Documented shape of `hooks` (README's "Hooks" config-reference rows) — every
+// Documented shape of `hooks` (the `hooks.*` rows of docs/reference/config.md) — every
 // hook the kit reads via `config.hooks.<name>`. `install` is the only
 // non-nullable one: unlike the others (which mean "skip this step" when
 // null), deploy.js always runs SOME install command.
@@ -397,7 +397,7 @@ const HOOKS_TYPES = {
 // Documented shape of `health`.
 const HEALTH_TYPES = { attempts: 'number', delaySeconds: 'number' };
 
-// Documented shape of `ssh` (README's `ssh.*` rows).
+// Documented shape of `ssh` (the `ssh.*` rows of docs/reference/config.md).
 const SSH_TYPES = {
   connectTimeout: 'number?',
   serverAliveInterval: 'number?',
