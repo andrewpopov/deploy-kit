@@ -130,7 +130,7 @@ Read this before you roll back. All of it is from `src/deploy.js` and `src/relea
 
 - `deploy`/`rollback` over ssh fail on connect (`ssh.connectTimeout` 10 seconds). Apps that were stopped stay stopped only if the loss came mid-deploy; `dbBoundApps` are resumed on a failure the pipeline can still observe.
 - An `--on-host` deploy is safe from a lost operator session. Exit 75 means "do not redeploy": run `deploy-kit attach <run-id>` from the same directory. Exit 70 means the records contradict each other: inspect `$HOME/.deploy-kit/runs/<run-id>/` on the host.
-- The database is down mid-deploy: a failed `hooks.backup` aborts the deploy before any schema change ([deploy-safety.md](../design/features/deploy-safety.md)). A failed migrate restores the backup with `hooks.restore`, or stops with `MANUAL RECOVERY REQUIRED` and never resumes stale code on a migrated schema ([release-layout.md](../design/features/release-layout.md)); then follow "A deploy was interrupted" above.
+- The database is down mid-deploy: a failed `hooks.backup` aborts the deploy before any schema change ([deploy-safety.md](../design/features/deploy-safety.md)). Release layout: a failed migrate restores the backup with `hooks.restore`, or stops with `MANUAL RECOVERY REQUIRED` and never resumes stale code on a migrated schema ([release-layout.md](../design/features/release-layout.md)). Legacy layout: a failed migrate runs no restore and resumes the paused apps on whatever state the schema is in, so restore the backup by hand. Then follow "A deploy was interrupted" above.
 - `monitor` reports `unknown` (exit 2) when ssh fails. It holds the previous state and never counts `unknown` as a recovery.
 - The registry host (pitelite) down: new installs of an unpinned version fail; an already installed kit keeps working.
 
@@ -144,7 +144,7 @@ Read this before you roll back. All of it is from `src/deploy.js` and `src/relea
 
 ### A nightly or scheduled deploy during a hold
 
-`deploy-kit hold set` writes a hold that blocks controller requests. The code reads it only in the on-host acceptance gates (`src/on-host/accept.js`). A deploy that runs without `--on-host`, including the one `run-host-operations` starts, never reads it and proceeds during a hold (known gap, BRAIN-5136). This applies only to an app without `onHost.required`. For an `onHost.required` app those deploys are refused outright (`assertOwnedEntry` in `src/lock.js`; `run-host-operations` calls the same deploy), so the hold gap cannot be reached. Until that is fixed, stop the schedule instead of relying on the hold.
+`deploy-kit hold set` writes a hold that blocks controller requests. The code reads it only in the on-host acceptance gates (`src/on-host/accept.js`). A deploy that runs without `--on-host`, including the one `run-host-operations` starts, never reads it and proceeds during a hold (known gap, BRAIN-5136). Until that is fixed, stop the schedule instead of relying on the hold. This applies only to an app without `onHost.required`. For an `onHost.required` app those deploys are refused outright (`assertOwnedEntry` in `src/lock.js`; `run-host-operations` calls the same deploy), so the hold gap cannot be reached.
 
 More: [troubleshooting.md](troubleshooting.md).
 
