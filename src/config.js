@@ -115,8 +115,8 @@ const DEFAULT_CONFIG = {
   installFingerprintFiles: [],
   // BRAIN-567: null (default) = deploy whatever `branch` resolves to. A branch
   // name (the merge train's `green`) = production only ever receives a commit
-  // contained in that ref: a plain deploy ships its tip, `--sha` must be an
-  // ancestor of it, `--branch` is refused. Not combinable with autoCut; no
+  // that passed a release test: a plain deploy ships its tip, `--sha` must be the
+  // tip or a release-tagged commit in it, `--branch` is refused. Not combinable with autoCut; no
   // override flag. Applies to both layouts and `deploy --on-host`.
   requireVerifiedRef: null,
   // Deploy layout. null (default) = legacy in-place deploy on the live worktree —
