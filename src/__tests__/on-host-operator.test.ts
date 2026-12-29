@@ -383,7 +383,8 @@ describe('the flow, against a scripted host', () => {
     );
     const dir = path.join(tmp, 'extract');
     fs.mkdirSync(dir);
-    execFileSync('tar', ['-x', '-C', dir], { input: upload.input as Buffer });
+    fs.writeFileSync(path.join(tmp, 'upload.tar'), upload.input as Buffer);
+    execFileSync('tar', ['-xf', path.join(tmp, 'upload.tar'), '-C', dir]);
     expect(fs.readdirSync(dir).sort()).toEqual(['config.json', 'kit', 'manifest.sha256', 'meta.json']);
     const config = JSON.parse(fs.readFileSync(path.join(dir, 'config.json'), 'utf8'));
     expect(config).toMatchObject({ mode: 'local', localShell: '/bin/bash', layout: { type: 'releases' } });

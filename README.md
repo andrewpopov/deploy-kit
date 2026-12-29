@@ -13,7 +13,7 @@ paused apps are resumed on any failure, deploys are locked and health-verified).
 Pin an exact published version. Versions are immutable. Never use a range or a branch.
 
 ```
-npm install @andrewpopov/deploy-kit@0.41.0 --save-exact
+npm install @andrewpopov/deploy-kit@0.42.0 --save-exact
 ```
 
 The package comes from the fleet registry. Point the scope at it in `.npmrc`:

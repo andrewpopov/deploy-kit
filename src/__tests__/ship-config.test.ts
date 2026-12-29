@@ -304,6 +304,14 @@ describe.each([
   });
 });
 
+// From a file, not stdin: macOS tar stops at the end marker, and the rest of the pipe is then an EPIPE.
+const bundledConfig = (upload: Buffer) => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'dk-ship-bundle-'));
+  roots.push(dir);
+  writeFileSync(path.join(dir, 'upload.tar'), upload);
+  return JSON.parse(execFileSync('tar', ['-xOf', path.join(dir, 'upload.tar'), 'config.json'], { encoding: 'utf8' }));
+};
+
 describe('PKG-318 --on-host', () => {
   const PREFLIGHT = {
     DK_USER: 'dkapp', DK_UID: '1000', DK_LINGER: 'yes', DK_USER_MANAGER: 'yes', DK_NODE: '/usr/bin/node', DK_NODE_MAJOR: '24', DK_ACTIVE_UNITS: '0',
@@ -330,7 +338,6 @@ describe('PKG-318 --on-host', () => {
       gitHead: () => 'c'.repeat(40), now: () => new Date('2026-09-30T12:00:00.000Z'), randomHex: () => 'deadbeef', attach: () => 0,
     });
   };
-  const bundledConfig = (host: ReturnType<typeof scriptedHost>) => JSON.parse(execFileSync('tar', ['-xOf', '-', 'config.json'], { input: host.uploads[0], encoding: 'utf8' }));
 
   it('CANARY on-host-bundle: the config bundled for the host is the sha\'s, not the working tree\'s', () => {
     const cfg = (install: string) => pipelineConfig(install, { layout: RELEASE_LAYOUT });
@@ -338,7 +345,7 @@ describe('PKG-318 --on-host', () => {
     git(work, 'fetch', '-q', 'origin');
     const host = scriptedHost();
     expect(deploy(work, newerSha, host)).toBe(0);
-    expect(bundledConfig(host).hooks.install).toBe(NEW_INSTALL);
+    expect(bundledConfig(host.uploads[0]).hooks.install).toBe(NEW_INSTALL);
   });
 
   it('CANARY on-host-required-transition: onHost.required dropped at the sha is judged on the sha\'s config, not the stale one', () => {
@@ -347,7 +354,7 @@ describe('PKG-318 --on-host', () => {
     git(work, 'fetch', '-q', 'origin');
     const host = scriptedHost();
     expect(deploy(work, newerSha, host)).toBe(0);
-    expect(bundledConfig(host).hooks.install).toBe(NEW_INSTALL);
+    expect(bundledConfig(host.uploads[0]).hooks.install).toBe(NEW_INSTALL);
   });
 
   it('CANARY on-host-bootstrap: a sha that moves the host is refused before anything is uploaded', () => {
@@ -451,7 +458,7 @@ describe('PKG-318 protections and validation come from the shipped config', () =
       now: () => new Date('2026-09-30T12:00:00.000Z'), randomHex: () => 'deadbeef', attach: () => 0,
     });
     expect(code).toBe(0);
-    expect(JSON.parse(execFileSync('tar', ['-xOf', '-', 'config.json'], { input: uploads[0], encoding: 'utf8' })).hooks.install).toBe(OLD_INSTALL);
+    expect(bundledConfig(uploads[0]).hooks.install).toBe(OLD_INSTALL);
   });
 });
 

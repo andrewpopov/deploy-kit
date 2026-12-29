@@ -22,7 +22,7 @@ const { mergeConfig, DEFAULT_CONFIG } = kit;
 function runtimeFor(home: string, extraEnv: Record<string, string> = {}) {
   const execFileSync = (file: string, args: string[], opts: any = {}) => realExecFileSync(file, args, {
     ...opts,
-    env: { ...process.env, HOME: home, ...extraEnv },
+    env: { ...process.env, INVOCATION_ID: undefined, HOME: home, ...extraEnv },
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
   });
