@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.42.0
+
+- With requireVerifiedRef, --sha ships only a tested release; a commit without a release tag is now refused
+  `deploy --sha` (and a caller's `branchTipPin`) now ships only the tip of the verified ref, or a commit in it that has a `release-*` tag on the remote, in both layouts. Being contained in the ref is no longer enough, and tags that cannot be read refuse the deploy. The legacy layout now refuses before anything on the target is touched. `rollback` and configs without `requireVerifiedRef` are unchanged.
+- Resolve @andrewpopov dependencies from the fleet registry
+  Installs now resolve `@andrewpopov` dependencies from the fleet registry at `https://npm.tail615381.ts.net/` through a committed `.npmrc`, pinned to the same exact versions as before, instead of from `github:andrewpopov/<kit>#<tag>` git refs. There is no behaviour change.
+- Source comments cite the on-host spec and monitor design review at their new doc paths
+  Comments in the config, on-host operator and host-run modules and the on-host proof harness now name the docs where they moved. There is no behaviour change.
+
 ## 0.41.0
 
 - verify-pins checks exact @andrewpopov/* registry versions and can forbid new github pins
