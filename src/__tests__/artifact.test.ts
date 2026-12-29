@@ -185,7 +185,8 @@ describe('the operator puts the artifact identity in the bundle meta', () => {
     });
     if (!tarball) return { code, meta: undefined };
     const out = fs.mkdtempSync(path.join(tmp, 'untar-'));
-    execFileSync('tar', ['-x', '-C', out], { input: tarball });
+    fs.writeFileSync(path.join(tmp, 'upload.tar'), tarball);
+    execFileSync('tar', ['-xf', path.join(tmp, 'upload.tar'), '-C', out]);
     return { code, meta: JSON.parse(fs.readFileSync(path.join(out, 'meta.json'), 'utf8')) };
   }
 
