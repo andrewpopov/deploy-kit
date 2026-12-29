@@ -16,7 +16,7 @@ const { clearAutoCutPending, wouldAutoCutRun } = require('./auto-cut');
 const { assertShaOptions } = require('./sha-options');
 const { resolveShipConfig, assertConfigAtCut, assertPinnedTipHolds } = require('./ship-config');
 const {
-  assertVerifiedRefOptions, verifiedRefLabel, resolveVerifiedTip, assertContainedInVerified,
+  assertVerifiedRefOptions, verifiedRefLabel, resolveVerifiedTip, releaseTagsArgs, assertTestedRelease,
 } = require('./verified-ref');
 const { writeLastDeployRecord } = require('./last-deploy');
 const { assertTransitionAuthorityEntryPoint } = require('./transition-authority');
@@ -289,7 +289,7 @@ function deployLegacy(config, options, ctx) {
   let verifiedTip = null;
   const verifiedRef = config.requireVerifiedRef;
   const verifiedRefspec = `+refs/heads/${verifiedRef}:refs/remotes/${config.remote}/${verifiedRef}`;
-  const verifiedTrackingRef = `${config.remote}/${verifiedRef}`;
+  const verifiedTrackingRef = `refs/remotes/${config.remote}/${verifiedRef}`;
   const verifiedProbe = {
     fetch: () => runOnTarget(`git fetch ${shQuote(config.remote)} ${shQuote(verifiedRefspec)}`, config, { runtime }),
     revParse: () => runOnTarget(`git rev-parse --verify --quiet ${shQuote(`${verifiedTrackingRef}^{commit}`)}`, config, { runtime, capture: true }),
@@ -334,10 +334,18 @@ function deployLegacy(config, options, ctx) {
     // deploy with nothing changed. Use for preconditions — free disk, DB reachable,
     // a required env var present. Generic: the kit runs them, the consumer supplies them.
     // PKG-299: R known before auto-cut (--sha, verified tip) reaches every check as $DEPLOY_KIT_SHA, and is what ships.
-    if (!wouldAutoCutRun(config, options, c)) {
-      if (options.sha) R = options.sha;
-      else if (verifiedRef) R = verifiedTip = resolveVerifiedTip(config, verifiedProbe);
-    }
+    if (verifiedRef) {
+      // A named commit (`--sha` or a caller's pin) must be a tested release, checked here, before anything is touched.
+      const named = options.sha || options.branchTipPin;
+      if (named) runOnTarget(`git fetch ${shQuote(config.remote)} ${shQuote(named)}`, config, { runtime });
+      const tip = resolveVerifiedTip(config, verifiedProbe);
+      if (!named) verifiedTip = tip;
+      else assertTestedRelease(config, named, tip, {
+        isAncestor: () => runOnTarget(`git merge-base --is-ancestor ${shQuote(named)} ${shQuote(tip)}`, config, { runtime }).ok,
+        releaseTags: () => runOnTarget(`git ${releaseTagsArgs(config)}`, config, { runtime, capture: true }),
+      });
+      R = named || tip;
+    } else if (!wouldAutoCutRun(config, options, c) && options.sha) R = options.sha;
     const checkEnv = R ? `export DEPLOY_KIT_SHA=${shQuote(R)} && ` : '';
     if (config.preDeployChecks.length) mark('preDeployChecks');
     for (const check of config.preDeployChecks) {
@@ -376,10 +384,8 @@ function deployLegacy(config, options, ctx) {
       // it had nothing to cut and the branch tip the config came from ships (PKG-318).
       R = options.sha || options.branchTipPin;
       log.info(`--sha: deploying ${R.slice(0, 12)} exactly`);
-    } else if (config.requireVerifiedRef) {
-      // requireVerifiedRef: ship the tip of the train-verified ref, never the
-      // branch tip. Resolved before anything on the target is touched.
-      verifiedTip = verifiedTip || resolveVerifiedTip(config, verifiedProbe);
+    } else if (verifiedRef) {
+      // requireVerifiedRef: ship the tip of the train-verified ref, never the branch tip.
       R = verifiedTip;
       log.info(`${verifiedRefLabel(config)}: deploying ${R.slice(0, 12)}`);
     }
@@ -542,7 +548,7 @@ function deployLegacy(config, options, ctx) {
         `Fetching ${branch} to verify release ${R.slice(0, 12)} is merged`,
         `git fetch ${shQuote(config.remote)} ${shQuote(`+refs/heads/${branch}:refs/remotes/${config.remote}/${branch}`)}`,
       );
-      const branchTipRes = runOnTarget(`git rev-parse ${shQuote(config.remote)}/${shQuote(branch)}`, config, { runtime, capture: true });
+      const branchTipRes = runOnTarget(`git rev-parse ${shQuote(`refs/remotes/${config.remote}/${branch}`)}`, config, { runtime, capture: true });
       const branchTip = (branchTipRes.output || '').trim();
       assertPinnedTipHolds(options, R, branchTip, `${config.remote}/${branch}`);
       if (!branchTipRes.ok || !branchTip) {
@@ -558,14 +564,6 @@ function deployLegacy(config, options, ctx) {
           + `(${branchTip.slice(0, 12)}) at ${config.projectDir} -- refusing to deploy a commit that is not `
           + `merged onto "${branch}". Merge it first, or check --sha for a typo.`,
         );
-      }
-
-      if (verifiedRef && !verifiedTip) {
-        // `--sha` under requireVerifiedRef: also contained in the verified ref.
-        const tip = resolveVerifiedTip(config, verifiedProbe);
-        assertContainedInVerified(config, R, tip, () => runOnTarget(
-          `git merge-base --is-ancestor ${shQuote(R)} ${shQuote(tip)}`, config, { runtime },
-        ).ok);
       }
 
       const preMergeHeadRes = runOnTarget('git rev-parse HEAD', config, { runtime, capture: true });

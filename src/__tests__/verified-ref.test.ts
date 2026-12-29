@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { createRequire } from 'module';
 import { execFileSync } from 'child_process';
 import {
-  mkdtempSync, rmSync, writeFileSync,
+  mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync,
 } from 'fs';
 import { tmpdir } from 'os';
 import path from 'path';
@@ -10,6 +10,8 @@ import path from 'path';
 const require = createRequire(__filename);
 const kit = require('../index.js') as typeof import('../index');
 const release = require('../release.js');
+const { prevShaFile } = require('../lock.js');
+const { assertTestedRelease } = require('../verified-ref.js');
 const { mergeConfig, DEFAULT_CONFIG, validateConfig } = kit;
 const { deploy } = kit as any;
 
@@ -51,8 +53,13 @@ function makeOrigin(withGreen = true) {
 // The pipeline wraps a step failure in its own error, so the fake records that it reached the stop step.
 const SENTINEL = 'STOP-AFTER-GIT-PHASE';
 
+const tag = (origin: string, sha: string) => git(origin, 'tag', 'release-1', sha);
+const annotatedTag = (origin: string, sha: string) => git(origin, 'tag', '-a', 'release-1', '-m', 'release', sha);
+const NEVER_RELEASED = /was never released: it is in origin\/green but has no release-\* tag/;
+const TAGS_UNREADABLE = /could not read the release tags on origin/;
+
 describe('requireVerifiedRef: legacy layout (real git)', () => {
-  function legacy(withGreen = true, over: any = {}) {
+  function legacy(withGreen = true, over: any = {}, { tagsFail = false, moveGreen = false } = {}) {
     const o = makeOrigin(withGreen);
     const target = path.join(o.root, 'target');
     git(o.root, 'clone', '-q', '-b', 'master', o.origin, target);
@@ -68,9 +75,13 @@ describe('requireVerifiedRef: legacy layout (real git)', () => {
       execFileSync: (file: string, args: string[], options: any) => {
         const cmd = args[args.length - 1];
         calls.push(cmd);
+        if (tagsFail && cmd.includes('ls-remote --tags')) throw new Error('remote unreachable');
         if (cmd.includes('INSTALL-STEP')) reached.stop = true;
         if (cmd.includes('INSTALL-STEP')) throw new Error(SENTINEL);
-        return execFileSync(file, args, options);
+        const out = execFileSync(file, args, options);
+        // The local copy of green moves right after the deploy has read its tip.
+        if (moveGreen && cmd.includes('rev-parse --verify')) git(target, 'update-ref', 'refs/remotes/origin/green', o.c1);
+        return out;
       },
     };
     const run = (options: any = {}) => deploy(config, { stash: false, ...options }, { runtime, log: quietLog });
@@ -94,11 +105,73 @@ describe('requireVerifiedRef: legacy layout (real git)', () => {
     expect(t.head()).toBe(t.c1);
   });
 
-  it('a --sha inside green is accepted', () => {
-    const t = legacy();
-    expect(() => t.run({ sha: t.c2 })).toThrow();
+  const refused = (t: ReturnType<typeof legacy>, options: any, message: RegExp) => {
+    expect(() => t.run(options)).toThrow(message);
+    expect(t.head()).toBe(t.c1);
+    expect(t.reached.stop).toBe(false);
+    expect(t.calls.some((c) => c.includes('merge --ff-only'))).toBe(false);
+  };
+  const ships = (t: ReturnType<typeof legacy>, sha: string) => {
+    expect(() => t.run({ sha })).toThrow();
     expect(t.reached.stop).toBe(true);
-    expect(t.head()).toBe(t.c2);
+    expect(t.head()).toBe(sha);
+  };
+
+  it('a --sha inside green without a release tag is refused and the target is untouched', () => {
+    const t = legacy();
+    refused(t, { sha: t.c1 }, NEVER_RELEASED);
+  });
+
+  it('a --sha inside green with a release tag ships', () => {
+    const t = legacy();
+    tag(t.origin, t.c1);
+    ships(t, t.c1);
+  });
+
+  it('a --sha at the tip of green ships without a tag', () => {
+    const t = legacy();
+    ships(t, t.c2);
+  });
+
+  it('the checked tip ships even when green moves after the check', () => {
+    const t = legacy(true, {}, { moveGreen: true });
+    ships(t, t.c2);
+  });
+
+  it('an annotated release tag counts', () => {
+    const t = legacy();
+    annotatedTag(t.origin, t.c1);
+    ships(t, t.c1);
+  });
+
+  it('a caller pin past green, without --sha, is refused', () => {
+    const t = legacy();
+    refused(t, { branchTipPin: t.c3 }, /has not passed the full suite/);
+  });
+
+  it('release tags that cannot be read refuse the deploy', () => {
+    const t = legacy(true, {}, { tagsFail: true });
+    tag(t.origin, t.c1);
+    refused(t, { sha: t.c1 }, TAGS_UNREADABLE);
+  });
+
+  it('a refusal leaves prev-sha, local changes and HEAD as they were', () => {
+    const t = legacy();
+    git(t.target, 'config', 'user.name', 't');
+    git(t.target, 'config', 'user.email', 't@example.invalid');
+    const prevSha = prevShaFile(t.config).replace('$HOME', t.root);
+    mkdirSync(path.dirname(prevSha), { recursive: true });
+    writeFileSync(prevSha, 'older-sha\n');
+    writeFileSync(path.join(t.target, 'f'), 'local change');
+    refused(t, { sha: t.c1, stash: true }, NEVER_RELEASED);
+    expect(readFileSync(prevSha, 'utf8')).toBe('older-sha\n');
+    expect(readFileSync(path.join(t.target, 'f'), 'utf8')).toBe('local change');
+  });
+
+  it('a local tag named like the verified ref does not stand in for its tip', () => {
+    const t = legacy();
+    git(t.target, 'tag', 'origin/green', t.c1);
+    refused(t, { sha: t.c1 }, NEVER_RELEASED);
   });
 
   it('a missing green ref aborts before touching anything, naming the ref', () => {
@@ -140,15 +213,16 @@ describe('PKG-299: pre-deploy checks see the sha that ships (legacy layout, real
       dbBoundApps: [], hooks: { install: 'INSTALL-STEP' }, requireVerifiedRef: 'green',
       preDeployChecks: [{ name: 'record-sha', command }], ...over,
     });
+    const reached = { stop: false };
     const runtime = {
       execFileSync: (file: string, args: string[], options: any) => {
-        if (args[args.length - 1].includes('INSTALL-STEP')) throw new Error(SENTINEL);
+        if (args[args.length - 1].includes('INSTALL-STEP')) { reached.stop = true; throw new Error(SENTINEL); }
         return execFileSync(file, args, options);
       },
     };
     const run = (options: any = {}) => expect(() => deploy(config, { stash: false, ...options }, { runtime, log: quietLog })).toThrow();
     const seenSha = () => execFileSync('cat', [seen], { encoding: 'utf8' });
-    return { ...o, run, seenSha, head: () => git(target, 'rev-parse', 'HEAD') };
+    return { ...o, run, seenSha, reached, head: () => git(target, 'rev-parse', 'HEAD') };
   }
 
   it('a plain deploy exports the verified tip, which is what the target is brought to', () => {
@@ -160,7 +234,9 @@ describe('PKG-299: pre-deploy checks see the sha that ships (legacy layout, real
 
   it('a --sha deploy exports that sha', () => {
     const t = legacyWithCheck();
+    tag(t.origin, t.c1);
     t.run({ sha: t.c1 });
+    expect(t.reached.stop).toBe(true);
     expect(t.seenSha()).toBe(t.c1);
     expect(t.head()).toBe(t.c1);
   });
@@ -182,7 +258,7 @@ describe('PKG-299: pre-deploy checks see the sha that ships (legacy layout, real
 });
 
 describe('requireVerifiedRef: release layout (real bare repo)', () => {
-  function releaseTarget(withGreen = true) {
+  function releaseTarget(withGreen = true, { tagsFail = false, moveGreen = false } = {}) {
     const o = makeOrigin(withGreen);
     const root = path.join(o.root, 'app');
     execFileSync('mkdir', ['-p', root]);
@@ -201,7 +277,13 @@ describe('requireVerifiedRef: release layout (real bare repo)', () => {
         if (cmd.includes('.deploy-kit-layout')) return '{"layout":"releases","version":1}';
         if (cmd.includes('mv --version')) return 'mv (GNU coreutils) 9';
         if (cmd.includes('df -kP')) return '99999999';
-        if (cmd.includes('--git-dir') || cmd.includes('date -u')) return execFileSync(file, args, options);
+        if (tagsFail && cmd.includes('ls-remote --tags')) throw new Error('remote unreachable');
+        if (cmd.includes('--git-dir') || cmd.includes('date -u')) {
+          const out = execFileSync(file, args, options);
+          // The bare repo's green moves right after the deploy has read its tip.
+          if (moveGreen && cmd.includes('rev-parse --verify')) git(path.join(root, 'repo.git'), 'update-ref', 'refs/heads/green', o.c1);
+          return out;
+        }
         return '';
       },
     };
@@ -226,11 +308,52 @@ describe('requireVerifiedRef: release layout (real bare repo)', () => {
     expect(t.worktrees).toEqual([]);
   });
 
-  it('a --sha inside green is accepted', () => {
-    const t = releaseTarget();
-    expect(() => t.run({ sha: t.c1 })).toThrow();
+  const refused = (t: ReturnType<typeof releaseTarget>, options: any, message: RegExp) => {
+    expect(() => t.run(options)).toThrow(message);
+    expect(t.worktrees).toEqual([]);
+  };
+  const ships = (t: ReturnType<typeof releaseTarget>, sha: string) => {
+    expect(() => t.run({ sha })).toThrow();
     expect(t.reached.stop).toBe(true);
-    expect(t.worktrees[0]).toContain(t.c1);
+    expect(t.worktrees[0]).toContain(sha);
+  };
+
+  it('a --sha inside green without a release tag is refused', () => {
+    const t = releaseTarget();
+    refused(t, { sha: t.c1 }, NEVER_RELEASED);
+  });
+
+  it('a --sha to an older version that was live (it has its release tag) ships', () => {
+    const t = releaseTarget();
+    tag(t.origin, t.c1);
+    ships(t, t.c1);
+  });
+
+  it('a --sha at the tip of green ships without a tag', () => {
+    const t = releaseTarget();
+    ships(t, t.c2);
+  });
+
+  it('the checked tip ships even when green moves after the check', () => {
+    const t = releaseTarget(true, { moveGreen: true });
+    ships(t, t.c2);
+  });
+
+  it('an annotated release tag counts', () => {
+    const t = releaseTarget();
+    annotatedTag(t.origin, t.c1);
+    ships(t, t.c1);
+  });
+
+  it('a caller pin past green, without --sha, is refused', () => {
+    const t = releaseTarget();
+    refused(t, { branchTipPin: t.c3 }, /has not passed the full suite/);
+  });
+
+  it('release tags that cannot be read refuse the deploy', () => {
+    const t = releaseTarget(true, { tagsFail: true });
+    tag(t.origin, t.c1);
+    refused(t, { sha: t.c1 }, TAGS_UNREADABLE);
   });
 
   it('a missing green ref is refused', () => {
@@ -242,6 +365,17 @@ describe('requireVerifiedRef: release layout (real bare repo)', () => {
   it('--branch is refused', () => {
     const t = releaseTarget();
     expect(() => t.run({ branch: 'master' })).toThrow(/--branch is refused when requireVerifiedRef is set/);
+  });
+});
+
+describe('requireVerifiedRef: what counts as a release tag', () => {
+  it('another tag on the commit is not one', () => {
+    const sha = 'a'.repeat(40);
+    const config = { remote: 'origin', requireVerifiedRef: 'green' };
+    expect(() => assertTestedRelease(config, sha, 'b'.repeat(40), {
+      isAncestor: () => true,
+      releaseTags: () => ({ ok: true, output: `${sha}\trefs/tags/v1\n` }),
+    })).toThrow(NEVER_RELEASED);
   });
 });
 

@@ -253,10 +253,14 @@ Commands:
                                             not a way to make a red deploy green.
                                             --sha deploys EXACTLY that commit (must be a
                                             full 40-char lowercase hex SHA, already merged
-                                            onto the deploy branch, and not behind the
-                                            target's current HEAD -- use "deploy-kit
-                                            rollback" to go backward) instead of the
-                                            branch tip a plain pull would resolve.
+                                            onto the deploy branch) instead of the branch tip
+                                            a plain pull would resolve. With
+                                            requireVerifiedRef it must be a tested release:
+                                            the verified ref's tip, or a commit in that ref
+                                            with a release-* tag. The release layout takes
+                                            one newer or older than what is live; the legacy
+                                            layout refuses one behind the target's HEAD (use
+                                            "deploy-kit rollback").
                                             Mutually exclusive with --branch. Rejected
                                             whenever a release-kit config is present and
                                             auto-cut isn't disabled -- regardless of
@@ -348,9 +352,11 @@ function dryRunContext(config, options = {}) {
     // returns before ever producing an R for this planner to model) -- the
     // target is symbolically "on the deploy branch" for planning purposes.
     if (rendered.includes('symbolic-ref -q --short HEAD')) return config.branch || 'master';
-    if (rendered.includes('rev-parse refs/heads/') || rendered.includes(`rev-parse '${config.remote}'/`)) return sha;
+    if (rendered.includes('rev-parse refs/heads/') || rendered.includes(`rev-parse '${config.remote}'/`)
+      || rendered.includes(`rev-parse 'refs/remotes/${config.remote}/`)) return sha;
     // `requireVerifiedRef`'s tip read (verified-ref.js): the planned sha IS the verified tip.
     if (config.requireVerifiedRef && rendered.includes('rev-parse --verify --quiet')) return sha;
+    if (config.requireVerifiedRef && rendered.includes('ls-remote --tags')) return `${sha}\trefs/tags/release-dry-run`;
     if (rendered.includes('date -u +%Y%m%dT%H%M%SZ')) return timestamp;
     if (rendered.includes('git rev-parse HEAD')) return headSha;
     if (rendered.includes(`readlink ${config.projectDir}/current`)) return currentTarget;

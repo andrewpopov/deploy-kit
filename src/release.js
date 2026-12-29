@@ -18,7 +18,7 @@ const { installInRelease } = require('./install-fingerprint');
 const { resolveShipConfig, assertConfigAtCut, assertPinnedTipHolds } = require('./ship-config');
 const { DEFAULT_WEBHOOK_ENV: ALERT_WEBHOOK_ENV } = require('./alert-discord');
 const {
-  assertVerifiedRefOptions, verifiedRefLabel, resolveVerifiedTip, assertContainedInVerified,
+  assertVerifiedRefOptions, verifiedRefLabel, resolveVerifiedTip, releaseTagsArgs, assertTestedRelease,
 } = require('./verified-ref');
 const { atomicWriteCommand, writeLastDeployRecord } = require('./last-deploy');
 const { assertTransitionAuthorityEntryPoint } = require('./transition-authority');
@@ -1344,13 +1344,12 @@ function deployRelease(config, options = {}, ctx = {}) {
         );
       }
       if (verifiedRef && !verifiedTip) {
-        // `--sha` under requireVerifiedRef: also contained in the verified ref.
+        // A named commit (`--sha` or a caller's pin) under requireVerifiedRef must be a tested release.
         const tip = resolveVerifiedTip(config, verifiedProbe);
-        assertContainedInVerified(config, R, tip, () => runInDir(
-          paths.root,
-          `git --git-dir=${paths.repoGit} merge-base --is-ancestor ${shQuote(R)} ${shQuote(verifiedHead)}`,
-          config, c, { tolerate: true },
-        ).ok);
+        assertTestedRelease(config, R, tip, {
+          isAncestor: () => runInDir(paths.root, `git --git-dir=${paths.repoGit} merge-base --is-ancestor ${shQuote(R)} ${shQuote(tip)}`, config, c, { tolerate: true }).ok,
+          releaseTags: () => runInDir(paths.root, `git --git-dir=${paths.repoGit} ${releaseTagsArgs(config)}`, config, c, { capture: true, tolerate: true }),
+        });
       }
     } else {
       const resolveSha = (ref) => capture(paths.root, `git --git-dir=${paths.repoGit} rev-parse ${ref}`, config, c);

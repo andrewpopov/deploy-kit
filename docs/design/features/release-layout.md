@@ -132,8 +132,7 @@ the dry-run is an executable-plan review, not a host health check.
 
 ## Known gaps
 
-- Under the release layout `deploy --sha <older sha>` is accepted. The release pipeline checks only that the sha is merged onto the deploy branch, not that it is ahead of `current`. `deploy --help` says a sha behind HEAD is refused: that holds for the legacy layout only. Ticket BRAIN-5137.
-- `rollback` flips `current` to `previous` and does not move `previous`, so a second `rollback` does not go back one more release. To go further back, run `deploy --sha <older sha>` (see above) or `deploy --on-host --kind rollback`.
+- `rollback` flips `current` to `previous` and does not move `previous`, so a second `rollback` does not go back one more release. To go further back, run `deploy --sha <older sha>` or `deploy --on-host --kind rollback`. The release layout takes a sha behind `current`; with `requireVerifiedRef` it must have a `release-*` tag or be the tip of the verified ref.
 
 ## How we got here
 

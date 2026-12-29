@@ -201,8 +201,9 @@ export interface DeployConfig {
   /** Extra repo-relative files or globs (workspace manifests) hashed into the install fingerprint. */
   installFingerprintFiles?: string[];
   /** Branch name (the merge train's `green`) that bounds what may ship. When set, a
-   * plain deploy ships that ref's tip instead of `branch`, `--sha` must be contained
-   * in it, and `--branch` is refused. Both layouts and `deploy --on-host` enforce it.
+   * plain deploy ships that ref's tip instead of `branch`, `--sha` must be a tested
+   * release (that tip, or a commit in the ref with a `release-*` tag on the remote),
+   * and `--branch` is refused. Both layouts and `deploy --on-host` enforce it.
    * Rollback is unaffected. Cannot be combined with `autoCut`; there is no override
    * flag. Default `null` (off). */
   requireVerifiedRef?: string | null;
