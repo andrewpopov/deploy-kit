@@ -196,7 +196,8 @@ export interface DeployConfig {
   forbidGithubScope?: string | null;
   /** Skip `hooks.install` when the lockfiles, node version, package manager versions and install command match the
    * last successful install and `node_modules` exists (the releases layout copies the current release's
-   * `node_modules` instead). Default `true`; `--force-install` overrides it for one run. */
+   * root and workspace `node_modules` instead). The fingerprint also reads tracked lockfiles in
+   * subfolders. Default `true`; `--force-install` overrides it for one run. */
   skipUnchangedInstall?: boolean;
   /** Extra repo-relative files or globs (workspace manifests) hashed into the install fingerprint. */
   installFingerprintFiles?: string[];

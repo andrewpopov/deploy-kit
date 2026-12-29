@@ -2184,6 +2184,31 @@ describe('release deploy — unchanged install reuse (PKG-315)', () => {
     expect(markers[CANDIDATE]).toBeUndefined();
   });
 
+  it.each([
+    ['list read', 'rm -rf node_modules'],
+    ['workspace copy', "rm -rf 'packages/api/node_modules' 'packages/web/node_modules' node_modules"],
+  ])('a failed %s removes what was copied into the candidate and installs', (broken, removal) => {
+    const tracked = ['api', 'kept', 'web'].map((n) => `packages/${n}/package.json\0`).join('');
+    const rt = withMarkers({ [CURRENT]: FP }, { [CANDIDATE]: FP }, { tracked });
+    const inner = rt.runtime.execFileSync;
+    const execFileSync = (f: string, args: string[], o: any) => {
+      const full = args[args.length - 1];
+      const fail = () => { rt.calls.push(full); throw Object.assign(new Error('fake failure'), { status: 1, stdout: 'made\n' }); };
+      if (full.includes('git ls-files -z') && broken === 'list read') fail();
+      if (full.includes('then echo made')) {
+        if (full.includes('packages/web/')) fail();
+        return full.includes('packages/api/') ? 'made\n' : '';
+      }
+      if (full.includes('rm -rf') || / npm ci$/.test(full)) rt.calls.push(full);
+      return inner(f, args, o);
+    };
+    const result = release.deployRelease(relConfig(), {}, ctx({ execFileSync }));
+    const removals = rt.calls.filter((c) => c.includes('rm -rf') && c.includes('node_modules'));
+    expect([...new Set(removals)]).toEqual([`cd ${CANDIDATE} && ${removal}`]);
+    expect(rt.calls.findIndex((c) => / npm ci$/.test(c))).toBeGreaterThan(rt.calls.indexOf(removals[0]));
+    expect(result.steps).toContain('install');
+  });
+
   it('skipUnchangedInstall: false and --force-install both install', () => {
     for (const [config, options] of [[relConfig({ skipUnchangedInstall: false }), {}], [relConfig(), { forceInstall: true }]] as const) {
       const rt = withMarkers({ [CURRENT]: FP }, { [CANDIDATE]: FP });
