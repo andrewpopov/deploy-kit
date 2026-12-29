@@ -1,8 +1,8 @@
 'use strict';
 
 // `requireVerifiedRef` (BRAIN-567): production only ever receives a commit the
-// merge train's full suite verified, i.e. one contained in the named ref
-// (normally `green`). ONE rule, called from the legacy pipeline (deploy.js)
+// merge train released: the tip of the named ref (normally `green`) or a
+// commit in it with a release tag. ONE rule, called from the legacy pipeline (deploy.js)
 // and the release layout (release.js); `deploy --on-host` runs the same
 // deploy() on the host, so it inherits both. There is no override flag.
 const { wouldAutoCutRun } = require('./auto-cut');
@@ -94,7 +94,8 @@ function assertTestedRelease(config, sha, tip, { isAncestor, releaseTags }) {
   if (!tagged) {
     throw new Error(
       `Deploy aborted: ${sha} was never released: it is in ${verified} but has no release-* tag, so its own release `
-      + `test did not pass. Deploy the tip of ${config.requireVerifiedRef}, or a commit with a tag (git ${releaseTagsArgs(config)}).`,
+      + `test did not pass. Deploy the tip of ${config.requireVerifiedRef}, or a commit with a tag (git ${releaseTagsArgs(config)}). `
+      + `If you named no --sha, ${config.requireVerifiedRef} moved during this deploy: run it again.`,
     );
   }
 }
