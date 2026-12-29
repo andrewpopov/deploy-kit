@@ -197,7 +197,7 @@ function pipelineRuntime(sha: string, movedTip = '', autoCutTipReads = 0) {
     if (cmd.includes('@{u}')) return 'origin/master\n';
     if (cmd.includes('remote get-url --push')) return 'git@github.com:andrewpopov/demo.git\n';
     if (cmd.includes('gh repo view')) return 'andrewpopov/demo\n';
-    if (movedTip && cmd.includes("rev-parse 'origin'/'master'")) { remoteTipReads += 1; return remoteTipReads <= autoCutTipReads ? sha : movedTip; }
+    if (movedTip && /rev-parse ('origin'\/'master'|'refs\/remotes\/origin\/master')/.test(cmd)) { remoteTipReads += 1; return remoteTipReads <= autoCutTipReads ? sha : movedTip; }
     if (movedTip && cmd.includes("rev-parse refs/heads/'master'")) return movedTip;
     if (cmd.includes('.deploy-kit-layout')) return '{"layout":"releases","version":1}';
     if (cmd.includes('mv --version')) return 'mv (GNU coreutils) 9.1';

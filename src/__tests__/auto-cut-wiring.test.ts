@@ -170,7 +170,7 @@ function makeTargetHandler(over: TargetOverrides = {}) {
     // fetch of R itself above -- an explicit refspec, not a plain
     // `fetch <remote> <branch>` (PKG-164 review finding 2).
     if (cmd === `git fetch '${REMOTE}' '+refs/heads/${BRANCH}:refs/remotes/${REMOTE}/${BRANCH}'`) return '';
-    if (cmd === `git rev-parse '${REMOTE}'/'${BRANCH}'`) return `${BASE_TIP}\n`;
+    if (cmd === `git rev-parse 'refs/remotes/${REMOTE}/${BRANCH}'`) return `${BASE_TIP}\n`;
     if (cmd.startsWith('git cat-file -e')) {
       if (!rExists) { const e: any = new Error('no commit'); e.stdout = ''; e.status = 1; throw e; }
       return '';
