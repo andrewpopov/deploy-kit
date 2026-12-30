@@ -1,9 +1,13 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, afterEach } from 'vitest';
 import { createRequire } from 'module';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 
 const require = createRequire(__filename);
 const { deploy, rollback, mergeConfig, DEFAULT_CONFIG } = require('../index.js') as typeof import('../index');
-const { fingerprintCommand, parseFingerprint, MARKER } = require('../install-fingerprint.js');
+const { fingerprintCommand, parseFingerprint, installInRelease, MARKER } = require('../install-fingerprint.js');
 const { validateConfig } = require('../config.js');
 
 const SHA = 'a'.repeat(40);
@@ -130,6 +134,7 @@ describe('legacy layout install fingerprint (PKG-315)', () => {
 describe('fingerprint command', () => {
   const cmd = fingerprintCommand(legacy({ installFingerprintFiles: ['packages/*/package.json'] }));
   it('hashes lockfiles, extra files, node, the package managers and the install command', () => {
+    expect(cmd).toContain('== fingerprint v2');
     expect(cmd).toContain('package-lock.json');
     expect(cmd).toContain('packages/*/package.json');
     expect(cmd).toContain('process.version');
@@ -146,5 +151,84 @@ describe('fingerprint command', () => {
       expect(validateConfig({ installFingerprintFiles: [bad] }).join()).toMatch(/installFingerprintFiles\[0\]/);
     }
     expect(validateConfig({ installFingerprintFiles: ['packages/*/package.json'], skipUnchangedInstall: false })).toEqual([]);
+  });
+});
+
+describe('workspace packages in a real shell (PKG-782)', () => {
+  const temps: string[] = [];
+  afterEach(() => temps.splice(0).forEach((dir) => rmSync(dir, { recursive: true, force: true })));
+  const env = () => ({
+    ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_'))),
+    GIT_CEILING_DIRECTORIES: tmpdir(),
+  });
+  const temp = () => { const dir = mkdtempSync(path.join(tmpdir(), 'dk-fp-')); temps.push(dir); return dir; };
+  const write = (root: string, file: string, body = file) => {
+    mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+    writeFileSync(path.join(root, file), body);
+  };
+  const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, env: env() });
+  const sh = (cwd: string, command: string) => spawnSync('sh', ['-c', command], { cwd, env: env(), encoding: 'utf8' });
+  const fingerprint = (cwd: string) => parseFingerprint(sh(cwd, fingerprintCommand(legacy())).stdout);
+
+  it('the fingerprint reads tracked lockfiles below the root and a linked root .npmrc, and nothing untracked', () => {
+    const repo = temp();
+    git(repo, 'init', '-q');
+    write(repo, 'back end/package-lock.json', 'one');
+    write(repo, 'npmrc-source', 'one');
+    symlinkSync('npmrc-source', path.join(repo, '.npmrc'));
+    git(repo, 'add', 'back end/package-lock.json');
+    const first = fingerprint(repo);
+    expect(first).not.toBeNull();
+    write(repo, 'data/package-lock.json', 'untracked');
+    expect(fingerprint(repo)).toBe(first);
+    write(repo, 'back end/package-lock.json', 'two');
+    const second = fingerprint(repo);
+    expect(second).not.toBe(first);
+    write(repo, 'npmrc-source', 'two');
+    expect(fingerprint(repo)).not.toBe(second);
+  });
+
+  it('prints no fingerprint outside a git repository', () => {
+    const dir = temp();
+    write(dir, 'package-lock.json');
+    expect(sh(dir, fingerprintCommand(legacy())).stdout).toBe('');
+  });
+
+  const gnuCp = spawnSync('cp', ['--version'], { encoding: 'utf8' }).stdout?.includes('GNU');
+  it.skipIf(!gnuCp)('a skipped install copies workspace node_modules into the candidate', () => {
+    const root = temp();
+    const current = path.join(root, 'current');
+    const candidate = path.join(root, 'candidate');
+    mkdirSync(candidate);
+    git(candidate, 'init', '-q');
+    for (const dir of ['packages/api', 'packages/my lib', 'packages/kept', 'packages/bare', '-dash']) write(candidate, `${dir}/package.json`, '{}');
+    git(candidate, 'add', '.');
+    write(current, 'node_modules/dep/index.js');
+    write(current, 'packages/my lib/node_modules/own.js');
+    write(current, 'packages/kept/node_modules/from-current');
+    write(current, '-dash/node_modules/own.js');
+    write(current, '.next/standalone/node_modules/traced.js');
+    mkdirSync(path.join(current, 'packages/api/node_modules'), { recursive: true });
+    symlinkSync('../../../node_modules/dep', path.join(current, 'packages/api/node_modules/dep'));
+    write(candidate, 'packages/kept/node_modules/already-there');
+    write(current, MARKER, `${fingerprint(candidate)}\n`);
+    const runIn = (dir: string, command: string) => {
+      const res = sh(dir, command);
+      return { ok: res.status === 0, output: res.stdout, stderr: res.stderr };
+    };
+    const reused = installInRelease({
+      config: legacy(), options: {}, releaseDir: candidate, currentDir: current, installCommand: 'false',
+      captureIn: (dir: string, command: string) => runIn(dir, command).output.trim(), runIn,
+      log: { step: () => {}, warning: () => {} }, annotate: () => {},
+    });
+    expect(reused).toBe(true);
+    const link = path.join(candidate, 'packages/api/node_modules/dep');
+    expect(readlinkSync(link)).toBe('../../../node_modules/dep');
+    expect(readFileSync(path.join(link, 'index.js'), 'utf8')).toBe('node_modules/dep/index.js');
+    expect(existsSync(path.join(candidate, 'packages/my lib/node_modules/own.js'))).toBe(true);
+    expect(existsSync(path.join(candidate, '-dash/node_modules/own.js'))).toBe(true);
+    expect(existsSync(path.join(candidate, 'packages/kept/node_modules/from-current'))).toBe(false);
+    expect(existsSync(path.join(candidate, 'packages/bare/node_modules'))).toBe(false);
+    expect(existsSync(path.join(candidate, '.next'))).toBe(false);
   });
 });
