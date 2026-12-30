@@ -134,6 +134,7 @@ describe('legacy layout install fingerprint (PKG-315)', () => {
 describe('fingerprint command', () => {
   const cmd = fingerprintCommand(legacy({ installFingerprintFiles: ['packages/*/package.json'] }));
   it('hashes lockfiles, extra files, node, the package managers and the install command', () => {
+    expect(cmd).toContain('== fingerprint v2');
     expect(cmd).toContain('package-lock.json');
     expect(cmd).toContain('packages/*/package.json');
     expect(cmd).toContain('process.version');
@@ -200,11 +201,12 @@ describe('workspace packages in a real shell (PKG-782)', () => {
     const candidate = path.join(root, 'candidate');
     mkdirSync(candidate);
     git(candidate, 'init', '-q');
-    for (const dir of ['packages/api', 'packages/my lib', 'packages/kept', 'packages/bare']) write(candidate, `${dir}/package.json`, '{}');
+    for (const dir of ['packages/api', 'packages/my lib', 'packages/kept', 'packages/bare', '-dash']) write(candidate, `${dir}/package.json`, '{}');
     git(candidate, 'add', '.');
     write(current, 'node_modules/dep/index.js');
     write(current, 'packages/my lib/node_modules/own.js');
     write(current, 'packages/kept/node_modules/from-current');
+    write(current, '-dash/node_modules/own.js');
     write(current, '.next/standalone/node_modules/traced.js');
     mkdirSync(path.join(current, 'packages/api/node_modules'), { recursive: true });
     symlinkSync('../../../node_modules/dep', path.join(current, 'packages/api/node_modules/dep'));
@@ -224,6 +226,7 @@ describe('workspace packages in a real shell (PKG-782)', () => {
     expect(readlinkSync(link)).toBe('../../../node_modules/dep');
     expect(readFileSync(path.join(link, 'index.js'), 'utf8')).toBe('node_modules/dep/index.js');
     expect(existsSync(path.join(candidate, 'packages/my lib/node_modules/own.js'))).toBe(true);
+    expect(existsSync(path.join(candidate, '-dash/node_modules/own.js'))).toBe(true);
     expect(existsSync(path.join(candidate, 'packages/kept/node_modules/from-current'))).toBe(false);
     expect(existsSync(path.join(candidate, 'packages/bare/node_modules'))).toBe(false);
     expect(existsSync(path.join(candidate, '.next'))).toBe(false);

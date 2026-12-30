@@ -2186,7 +2186,7 @@ describe('release deploy — unchanged install reuse (PKG-315)', () => {
 
   it.each([
     ['list read', 'rm -rf node_modules'],
-    ['workspace copy', "rm -rf 'packages/api/node_modules' 'packages/web/node_modules' node_modules"],
+    ['workspace copy', "rm -rf './packages/api/node_modules' './packages/web/node_modules' node_modules"],
   ])('a failed %s removes what was copied into the candidate and installs', (broken, removal) => {
     const tracked = ['api', 'kept', 'web'].map((n) => `packages/${n}/package.json\0`).join('');
     const rt = withMarkers({ [CURRENT]: FP }, { [CANDIDATE]: FP }, { tracked });

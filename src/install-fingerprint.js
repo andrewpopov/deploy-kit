@@ -67,7 +67,7 @@ function copyWorkspaceModules(releaseDir, currentDir, runIn) {
   const list = runIn(releaseDir, "git ls-files -z -- '*/package.json'", { capture: true });
   if (!list.ok) return { ok: false, made };
   for (const manifest of list.output.split('\0').filter(Boolean)) {
-    const modules = `${path.posix.dirname(manifest)}/node_modules`;
+    const modules = `./${path.posix.dirname(manifest)}/node_modules`;
     const from = shQuote(`${currentDir}/${modules}`);
     const to = shQuote(modules);
     const copy = runIn(releaseDir,
